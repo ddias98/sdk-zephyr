@@ -433,9 +433,30 @@ ISR_DIRECT_DECLARE(nrfx_grtc_direct_irq_handler)
 }
 #endif
 
+static inline void nrfx_grtc_uninit_no_counter_reset(void)
+{
+    uint32_t ch_mask = NRFX_GRTC_CONFIG_ALLOWED_CC_CHANNELS_MASK;
+
+#if NRF_GRTC_HAS_RTCOUNTER
+    uint32_t grtc_all_int_mask = (NRFX_GRTC_CONFIG_ALLOWED_CC_CHANNELS_MASK |
+                                  GRTC_NON_SYSCOMPARE_INT_MASK);
+#else
+    uint32_t grtc_all_int_mask = NRFX_GRTC_CONFIG_ALLOWED_CC_CHANNELS_MASK;
+#endif
+
+    nrfy_grtc_int_disable(NRF_GRTC, grtc_all_int_mask);
+
+    for (uint8_t chan = 0; ch_mask; chan++, ch_mask >>= 1)
+    {
+        nrfx_grtc_syscounter_cc_disable(chan);
+        nrfx_grtc_channel_free(chan);
+    }
+    nrfy_grtc_int_uninit(NRF_GRTC);
+}
+
 void sys_clock_disable(void)
 {
-	nrfx_grtc_uninit();
+	nrfx_grtc_uninit_no_counter_reset();
 #if defined(CONFIG_CLOCK_CONTROL_NRF)
 	int err;
 	struct onoff_manager *mgr =
